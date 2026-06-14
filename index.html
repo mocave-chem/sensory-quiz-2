@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>미각 스피드 퀴즈!</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            background-color: #fff3e0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+        #header {
+            background-color: #e67e22;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 24px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .header-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #timer { color: #ffeaa7; font-size: 30px; }
+        #score-display { color: #a29bfe; font-size: 30px; }
+
+        #main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* 시작 & 종료 화면 */
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 243, 224, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            text-align: center;
+        }
+        .screen h1 { font-size: 40px; color: #d35400; margin-bottom: 10px; }
+        .screen p { font-size: 20px; color: #34495e; margin-bottom: 30px; max-width: 80%; line-height: 1.5; }
+        .btn {
+            padding: 15px 40px;
+            font-size: 24px;
+            font-weight: bold;
+            background-color: #d35400;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(211, 84, 0, 0.3);
+            transition: transform 0.1s, background-color 0.2s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn:hover { background-color: #e67e22; }
+
+        /* 게임 화면 */
+        #game-area {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #food-card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 100%;
+            margin-bottom: 30px;
+            transition: transform 0.2s;
+        }
+        #food-emoji { font-size: 120px; margin: 0; line-height: 1; text-shadow: 2px 2px 10px rgba(0,0,0,0.1); }
+        #food-name { font-size: 32px; font-weight: bold; color: #2c3e50; margin-top: 20px; }
+
+        #choices {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+        }
+        .choice-btn {
+            padding: 20px;
+            font-size: 26px;
+            font-weight: bold;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.1s, filter 0.2s;
+        }
+        .choice-btn:active { transform: scale(0.95); }
+        .choice-btn:hover { filter: brightness(1.1); }
+        
+        .btn-sweet { background-color: #fd79a8; } /* 단맛 - 핑크 */
+        .btn-salty { background-color: #74b9ff; } /* 짠맛 - 파랑 */
+        .btn-sour { background-color: #55efc4; color: #2d3436;} /* 신맛 - 민트 */
+        .btn-umami { background-color: #e17055; } /* 감칠맛 - 주황/고기색 */
+
+        /* 애니메이션 효과 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+        .shake { animation: shake 0.4s; }
+
+        .feedback {
+            position: absolute;
+            font-size: 60px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0;
+            animation: popUp 0.8s ease-out forwards;
+        }
+        .feedback.correct { color: #00b894; text-shadow: 2px 2px 0px white; }
+        .feedback.wrong { color: #d63031; text-shadow: 2px 2px 0px white; }
+
+        @keyframes popUp {
+            0% { transform: scale(0.5) translateY(0); opacity: 1; }
+            50% { transform: scale(1.2) translateY(-30px); opacity: 1; }
+            100% { transform: scale(1) translateY(-60px); opacity: 0; }
+        }
+
+        #app-layout {
+            display: flex;
+            flex: 1;
+            width: 100%;
+            overflow: hidden;
+        }
+        #main-container {
+            flex: 1;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        #leaderboard-panel {
+            width: 300px;
+            background-color: #2c3e50;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            z-index: 60;
+        }
+        .leaderboard-header {
+            background-color: #34495e;
+            padding: 15px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            border-bottom: 2px solid #1abc9c;
+        }
+        #leaderboard-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            margin: 0;
+            list-style: none;
+        }
+        .rank-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 10px;
+            margin-bottom: 8px;
+            background-color: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .rank-item.top-1 { background-color: rgba(241, 196, 15, 0.3); font-weight: bold; color: #f1c40f;}
+        .rank-item.top-2 { background-color: rgba(189, 195, 199, 0.3); font-weight: bold;}
+        .rank-item.top-3 { background-color: rgba(211, 84, 0, 0.3); font-weight: bold; color: #e67e22;}
+        
+        #nickname-input {
+            padding: 15px 20px;
+            font-size: 20px;
+            border-radius: 30px;
+            border: 2px solid #e67e22;
+            margin-bottom: 20px;
+            text-align: center;
+            width: 80%;
+            max-width: 300px;
+            user-select: auto; /* 입력창 텍스트 선택 허용 */
+            outline: none;
+        }
+        #nickname-input:focus {
+            box-shadow: 0 0 10px rgba(230, 126, 34, 0.5);
+        }
+        
+        /* 모바일 화면 대응 */
+        @media (max-width: 768px) {
+            #app-layout { flex-direction: column; }
+            #leaderboard-panel { width: 100%; height: 250px; border-top: 2px solid #1abc9c; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="header">
+        <div class="header-item">⏱️ <span id="timer">60</span>초</div>
+        <div>👅 미각 스피드 퀴즈</div>
+        <div class="header-item">점수: <span id="score-display">0</span></div>
+    </div>
+
+    <div id="app-layout">
+        <div id="main-container">
+            
+            <!-- 시작 화면 -->
+            <div id="start-screen" class="screen">
+                <h1>👅 미각 스피드 퀴즈!</h1>
+                <p>음식 사진(그림)을 보고 <b>단맛, 짠맛, 신맛, 감칠맛</b> 중 가장 대표적인 맛을 60초 안에 최대한 많이 맞혀보세요!</p>
+                <input type="text" id="nickname-input" placeholder="내 닉네임 입력 (필수)" maxlength="8">
+                <button class="btn" onclick="window.startGame()">도전 시작!</button>
+            </div>
+
+            <!-- 게임 화면 -->
+            <div id="game-area">
+                <div id="food-card">
+                    <div id="food-emoji">🍎</div>
+                    <div id="food-name">사과</div>
+                </div>
+                
+                <div id="choices">
+                    <button class="choice-btn btn-sweet" onclick="window.checkAnswer('단맛')">단맛 🍬</button>
+                    <button class="choice-btn btn-salty" onclick="window.checkAnswer('짠맛')">짠맛 🧂</button>
+                    <button class="choice-btn btn-sour" onclick="window.checkAnswer('신맛')">신맛 🍋</button>
+                    <button class="choice-btn btn-umami" onclick="window.checkAnswer('감칠맛')">감칠맛 🍄</button>
+                </div>
+            </div>
+
+            <!-- 종료 화면 -->
+            <div id="end-screen" class="screen" style="display: none;">
+                <h1>⏰ 타임 오버! ⏰</h1>
+                <p style="font-size: 28px;">최종 점수: <b id="final-score" style="color: #e67e22; font-size: 40px;">0</b> 점</p>
+                <button class="btn" onclick="location.reload()">다시 하기</button>
+            </div>
+
+        </div>
+
+        <!-- 랭킹 보드 -->
+        <div id="leaderboard-panel">
+            <div class="leaderboard-header">🏆 실시간 랭킹 (Top 30)</div>
+            <ul id="leaderboard-list">
+                <li style="text-align:center; padding: 20px; color:#bdc3c7;">랭킹 불러오는 중...</li>
+            </ul>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase 초기화 (이 부분을 선생님의 설정값으로 바꿉니다)
+        const appId = 'taste-speed-quiz';
+        const firebaseConfig = {
+            apiKey: "AIzaSyBgojJjtFAYK9ybNeFNmyxFj70WHhWmsC0",
+            authDomain: "sensory-quiz-2026.firebaseapp.com",
+            databaseURL: "https://sensory-quiz-2026-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "sensory-quiz-2026",
+            storageBucket: "sensory-quiz-2026.firebasestorage.app",
+            messagingSenderId: "721509577213",
+            appId: "1:721509577213:web:f618a796a9e1224a9d6994",
+            measurementId: "G-RS83BHBPRL"
+        };
+        
+        let app, auth, db, currentUser;
+        
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            
+            // 인증 처리 (익명 로그인)
+            signInAnonymously(auth).then((cred) => {
+                currentUser = cred.user;
+                
+                // 실시간 랭킹 리스너 등록
+                const rankingsRef = collection(db, 'artifacts', appId, 'public', 'data', 'rankings');
+                onSnapshot(rankingsRef, (snapshot) => {
+                    let scores = [];
+                    snapshot.forEach(doc => scores.push(doc.data()));
+                    
+                    // 1. 점수 내림차순 -> 2. 달성 시간 오름차순 (먼저 달성한 사람 우선) 정렬
+                    scores.sort((a, b) => {
+                        if (b.score !== a.score) return b.score - a.score;
+                        return a.timestamp - b.timestamp;
+                    });
+
+                    // 유저별 최고 점수만 필터링 (한 사람이 순위를 도배하지 않도록)
+                    let uniqueScores = [];
+                    let seenUids = new Set();
+                    for (let s of scores) {
+                        if (!seenUids.has(s.uid)) {
+                            seenUids.add(s.uid);
+                            uniqueScores.push(s);
+                        }
+                    }
+
+                    // 상위 30명 UI 업데이트
+                    updateLeaderboardUI(uniqueScores.slice(0, 30));
+                }, (error) => {
+                    console.error("랭킹 로드 에러:", error);
+                });
+
+            }).catch(e => console.error("인증 에러:", e));
+
+        } catch (e) {
+            console.error("Firebase 초기화 에러:", e);
+        }
+
+        function updateLeaderboardUI(scores) {
+            const list = document.getElementById('leaderboard-list');
+            list.innerHTML = '';
+            
+            if (scores.length === 0) {
+                list.innerHTML = '<li style="text-align:center; padding: 20px; color:#bdc3c7;">아직 기록이 없습니다.<br>첫 번째 랭커가 되어보세요!</li>';
+                return;
+            }
+
+            scores.forEach((s, index) => {
+                const li = document.createElement('li');
+                li.className = `rank-item ${index < 3 ? 'top-' + (index + 1) : ''}`;
+                
+                let medal = '';
+                if (index === 0) medal = '🥇 ';
+                else if (index === 1) medal = '🥈 ';
+                else if (index === 2) medal = '🥉 ';
+                else medal = `<span style="display:inline-block; width: 24px;">${index + 1}.</span> `;
+
+                li.innerHTML = `<span>${medal}${s.name}</span> <span>${s.score}점</span>`;
+                list.appendChild(li);
+            });
+        }
+
+        // 음식 데이터베이스
+        const foods = [
+            { name: "초콜릿", emoji: "🍫", taste: "단맛" },
+            { name: "사탕", emoji: "🍬", taste: "단맛" },
+            { name: "아이스크림", emoji: "🍦", taste: "단맛" },
+            { name: "꿀", emoji: "🍯", taste: "단맛" },
+            { name: "케이크", emoji: "🍰", taste: "단맛" },
+            { name: "도넛", emoji: "🍩", taste: "단맛" },
+            { name: "감자튀김", emoji: "🍟", taste: "짠맛" },
+            { name: "소금", emoji: "🧂", taste: "짠맛" },
+            { name: "프레첼", emoji: "🥨", taste: "짠맛" },
+            { name: "치즈", emoji: "🧀", taste: "짠맛" },
+            { name: "팝콘", emoji: "🍿", taste: "짠맛" },
+            { name: "레몬", emoji: "🍋", taste: "신맛" },
+            { name: "청사과", emoji: "🍏", taste: "신맛" },
+            { name: "키위", emoji: "🥝", taste: "신맛" },
+            { name: "파인애플", emoji: "🍍", taste: "신맛" },
+            { name: "소고기 스테이크", emoji: "🥩", taste: "감칠맛" },
+            { name: "표고버섯", emoji: "🍄", taste: "감칠맛" },
+            { name: "토마토", emoji: "🍅", taste: "감칠맛" },
+            { name: "생선 초밥", emoji: "🍣", taste: "감칠맛" },
+            { name: "구운 생선", emoji: "🐟", taste: "감칠맛" },
+            { name: "간장", emoji: "🥣", taste: "감칠맛" }
+        ];
+
+        let score = 0;
+        let timeLeft = 60;
+        let timerInterval;
+        let currentFood = null;
+        let isPlaying = false;
+        let playerName = "";
+
+        // HTML button에서 직접 접근할 수 있도록 window 객체에 할당
+        window.startGame = function() {
+            const nameInput = document.getElementById('nickname-input');
+            if (!nameInput.value.trim()) {
+                nameInput.style.borderColor = '#e74c3c';
+                nameInput.placeholder = "닉네임을 꼭 입력해주세요!";
+                return;
+            }
+            playerName = nameInput.value.trim();
+
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-area').style.display = 'flex';
+            
+            score = 0;
+            timeLeft = 60;
+            isPlaying = true;
+            updateScore();
+            document.getElementById('timer').innerText = timeLeft;
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            nextQuestion();
+        }
+
+        window.checkAnswer = function(selectedTaste) {
+            if (!isPlaying) return;
+
+            const card = document.getElementById('food-card');
+            const rect = card.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            if (selectedTaste === currentFood.taste) {
+                score += 10;
+                updateScore();
+                showFeedback('⭕ +10', 'correct', centerX, centerY);
+                nextQuestion();
+            } else {
+                score = Math.max(0, score - 5); // 오답 감점
+                updateScore();
+                showFeedback('❌ -5', 'wrong', centerX, centerY);
+                card.classList.remove('shake');
+                void card.offsetWidth;
+                card.classList.add('shake');
+                setTimeout(nextQuestion, 400); 
+            }
+        }
+
+        function nextQuestion() {
+            let newFood;
+            do {
+                newFood = foods[Math.floor(Math.random() * foods.length)];
+            } while (currentFood && newFood.name === currentFood.name);
+            
+            currentFood = newFood;
+            
+            document.getElementById('food-emoji').innerText = currentFood.emoji;
+            document.getElementById('food-name').innerText = currentFood.name;
+            
+            const card = document.getElementById('food-card');
+            card.classList.remove('shake');
+        }
+
+        function updateScore() {
+            document.getElementById('score-display').innerText = score;
+        }
+
+        function showFeedback(text, type, x, y) {
+            const el = document.createElement('div');
+            el.className = `feedback ${type}`;
+            el.innerText = text;
+            el.style.left = `${x - 40}px`;
+            el.style.top = `${y - 40}px`;
+            
+            document.body.appendChild(el);
+            
+            setTimeout(() => {
+                el.remove();
+            }, 800);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            document.getElementById('game-area').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'flex';
+            document.getElementById('final-score').innerText = score;
+
+            // 게임이 끝나면 Firestore에 닉네임과 점수 저장
+            if (currentUser && db && playerName) {
+                addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'rankings'), {
+                    name: playerName,
+                    score: score,
+                    timestamp: Date.now(),
+                    uid: currentUser.uid // 중복 점수 도배를 방지하기 위해 UID 활용
+                }).catch(err => console.error("점수 저장 실패:", err));
+            }
+        }
+    </script>
+</body>
+</html>
